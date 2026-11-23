@@ -1,0 +1,40 @@
+name: Update Anisette Servers JSON
+
+on:
+  schedule:
+    - cron: '0 */6 * * *' # 每 6 小时自动运行一次（UTC 时间）
+  workflow_dispatch: # 支持在 GitHub Actions 页面手动点击运行
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch official servers.json and append custom server
+        run: |
+          curl -fsSL https://servers.sidestore.io/servers.json -o official.json
+          jq '.servers += [{
+            "name": "My Anisette V3",
+            "address": "https://anisette-v3-server.onrender.com",
+            "kind": 2
+          }]' official.json > servers.json
+          # 校验生成的 JSON 是否合法
+          jq empty servers.json
+          rm official.json
+
+      - name: Commit updated servers.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add servers.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: sync official servers and append custom server"
+            git push
+          fi
